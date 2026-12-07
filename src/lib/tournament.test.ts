@@ -31,6 +31,15 @@ test("series: BO3 closes at 2 map wins, partial is live", () => {
   assert.equal(s.mapWinsA, 2);
 });
 
+test("series: a decided series has a winner and no map scores", () => {
+  const qf: MatchInput = { id: "QF1", stage: "qf", bestOf: 3, sideA: "a", sideB: "b", maps: [], statusOverride: "decided", forfeitWinner: "A" };
+  const s = scoreSeries(qf);
+  assert.equal(s.status, "completed");
+  assert.equal(s.winner, "A");
+  assert.equal(s.mapWinsA + s.mapWinsB, 0);
+  assert.equal(scoreSeries({ ...qf, forfeitWinner: undefined }, () => {}).status, "live");
+});
+
 test("series: forfeit uses forfeit winner, tied map warns", () => {
   const warnings: string[] = [];
   const s = scoreSeries({ ...bo1("G1", "a", "b", 100, 100), statusOverride: "forfeit", forfeitWinner: "B" }, (w) => warnings.push(w));
@@ -83,6 +92,25 @@ test("standings: two-way tie is broken by head-to-head even with worse diff", ()
   );
   // a: 1 pt (diff -249), b: 2 pts, c: 1 pt (diff 0)... b top; a vs c tied on 1 → h2h c beat a → c above a.
   assert.deepEqual(t2.groups[0].rows.map((r) => r.teamId).slice(0, 3), ["b", "c", "a"]);
+});
+
+test("standings: a points adjustment changes the order and who qualifies, in its own group only", () => {
+  const t = buildTournament(
+    {
+      ...raw([team("a"), team("b"), team("c"), team("x", "B"), team("y", "B")], [
+        bo1("G1", "a", "b", 250, 100),
+        bo1("G2", "a", "c", 250, 100),
+        bo1("G3", "b", "c", 250, 100),
+        bo1("G4", "x", "y", 250, 100),
+      ], 1),
+      pointAdjustments: [{ teamId: "a", pointsDelta: -2 }],
+    },
+    meta,
+  );
+  const a = t.groups.find((g) => g.group === "A")!.rows;
+  assert.deepEqual(a.map((r) => [r.teamId, r.points]), [["b", 1], ["a", 0], ["c", 0]]);
+  assert.deepEqual(a.map((r) => r.qualified), [true, false, false]);
+  assert.deepEqual(t.groups.find((g) => g.group === "B")!.rows.map((r) => r.points), [1, 0]);
 });
 
 test("standings: unbreakable tie is flagged for coin toss", () => {

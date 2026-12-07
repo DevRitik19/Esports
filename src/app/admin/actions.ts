@@ -85,14 +85,14 @@ export const saveMatch = staff(async (form, { db }) => {
   const id = str(form, "id");
   const status = str(form, "status");
   const fw = str(form, "forfeit_winner");
-  if (status === "forfeit" && fw !== "A" && fw !== "B") throw new Error("Pick who wins the forfeit.");
+  if ((status === "forfeit" || status === "decided") && fw !== "A" && fw !== "B") throw new Error(`Pick who wins the ${status === "forfeit" ? "forfeit" : "series"}.`);
   check(
     await db.from("matches").update({
       side_a: str(form, "side_a"),
       side_b: str(form, "side_b"),
       scheduled_at: toIso(str(form, "date"), str(form, "time")),
       status_override: status || null,
-      forfeit_winner: status === "forfeit" ? fw : null,
+      forfeit_winner: status === "forfeit" || status === "decided" ? fw : null,
       veto_note: str(form, "veto_note") || null,
       notes: str(form, "notes") || null,
       updated_at: new Date().toISOString(),
@@ -340,7 +340,7 @@ export const generateBracket = staff(async (form, { db }) => {
   const skeleton = knockoutSkeleton(qualifiers, form.get("third") === "on").filter((m) => !existing.has(m.id));
   if (!skeleton.length) return "Bracket already exists.";
   check(await db.from("matches").insert(skeleton.map((m) => ({ id: m.id, game_id: "codm", stage: m.stage, best_of: m.bestOf, side_a: m.a, side_b: m.b, scheduled_at: KNOCKOUT_TIMES[m.id] ?? null }))));
-  return `${skeleton.length} knockout match(es) created for ${qualifiers} qualifiers, at the offline schedule times.`;
+  return `${skeleton.length} knockout match(es) created for ${qualifiers} qualifiers, at the published knockout times.`;
 }, { game: "codm" });
 
 // ---------------------------------------------------------------------------
